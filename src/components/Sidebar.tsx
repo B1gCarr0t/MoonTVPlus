@@ -2,7 +2,7 @@
 
 'use client';
 
-import { Blend, Cat, Clover, Container, Film, Globe, Home, Menu, Search, Star, Tv, TvMinimalPlay, Users } from 'lucide-react';
+import { Blend, BookMarked, BookOpen, Bot, Cat, Clapperboard, Clover, Container, Film, Globe, Home, Link2, ListVideo, Menu, Music, Search, Star, Tv, TvMinimalPlay, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
@@ -22,6 +22,14 @@ import { useWatchRoomContextSafe } from './WatchRoomProvider';
 interface SidebarContextType {
   isCollapsed: boolean;
 }
+
+type MenuItem = {
+  icon: any;
+  label: string;
+  href: string;
+  // 为 true 时，子路由（如 /music/xxx）也高亮该入口
+  prefix?: boolean;
+};
 
 const SidebarContext = createContext<SidebarContextType>({
   isCollapsed: false,
@@ -133,7 +141,7 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
     pathname.startsWith(`${SPECIAL_SOURCE_PATH}/`);
   const searchHref = isUnderPath ? SPECIAL_SOURCE_PATH : '/search';
 
-  const [menuItems, setMenuItems] = useState([
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([
     {
       icon: Film,
       label: '电影',
@@ -143,6 +151,12 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
       icon: Tv,
       label: '剧集',
       href: '/douban?type=tv',
+    },
+    {
+      icon: Clapperboard,
+      label: '短剧',
+      href: '/duanju',
+      prefix: true,
     },
     {
       icon: Cat,
@@ -165,7 +179,7 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
     const runtimeConfig = (window as any).RUNTIME_CONFIG;
 
     // 基础菜单项（不包括观影室）
-    const items = [
+    const items: MenuItem[] = [
       {
         icon: Film,
         label: '电影',
@@ -175,6 +189,12 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
         icon: Tv,
         label: '剧集',
         href: '/douban?type=tv',
+      },
+      {
+        icon: Clapperboard,
+        label: '短剧',
+        href: '/duanju',
+        prefix: true,
       },
       {
         icon: Cat,
@@ -238,6 +258,62 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
         icon: Star,
         label: '自定义',
         href: '/douban?type=custom',
+      });
+    }
+
+    // 内容工具：原首页右上角的小图标入口，统一平铺到侧边栏。
+    // 顺序、开关判断与 src/app/page.tsx 首页图标区保持一致。
+    // 直链播放、AI问片没有独立路由，通过 query 唤起首页原有面板。
+    items.push({
+      icon: Link2,
+      label: '直链播放',
+      href: '/?directplay=1',
+    });
+
+    if (runtimeConfig?.MUSIC_ENABLED) {
+      items.push({
+        icon: Music,
+        label: '音乐',
+        href: '/music',
+        prefix: true,
+      });
+    }
+
+    if (runtimeConfig?.SUWAYOMI_ENABLED) {
+      items.push({
+        icon: BookOpen,
+        label: '漫画',
+        href: '/manga',
+        prefix: true,
+      });
+    }
+
+    if (runtimeConfig?.BOOKS_ENABLED) {
+      items.push({
+        icon: BookMarked,
+        label: '电子书',
+        href: '/books',
+        prefix: true,
+      });
+    }
+
+    if (runtimeConfig?.ENABLE_SOURCE_SEARCH !== false) {
+      items.push({
+        icon: ListVideo,
+        label: '源站寻片',
+        href: '/source-search',
+        prefix: true,
+      });
+    }
+
+    if (
+      runtimeConfig?.AI_ENABLED &&
+      runtimeConfig?.AI_ENABLE_HOMEPAGE_ENTRY
+    ) {
+      items.push({
+        icon: Bot,
+        label: 'AI问片',
+        href: '/?ai=1',
       });
     }
 
@@ -333,12 +409,20 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
                   const activePathname = decodedActive.split('?')[0];
                   const itemPathname = decodedItemHref.split('?')[0];
 
+                  const itemHasQuery = item.href.includes('?');
+                  const prefixMatch =
+                    !!item.prefix && activePathname.startsWith(itemPathname);
+
                   const isActive =
                     decodedActive === decodedItemHref ||
                     (decodedActive.startsWith('/douban') &&
                       decodedActive.includes(`type=${typeMatch}`)) ||
-                    // 对于没有type参数的路径，只比较路径名
-                    (!typeMatch && activePathname === itemPathname);
+                    // 带 query 的动作型入口（如 /?directplay=1）只在完整 URL
+                    // 完全相等时高亮，避免在普通首页常亮；其余路径支持精确或
+                    // 子路由前缀匹配（如 /music/xxx 高亮「音乐」）。
+                    (!typeMatch &&
+                      !itemHasQuery &&
+                      (activePathname === itemPathname || prefixMatch));
                   const Icon = item.icon;
                   return (
                     <Link

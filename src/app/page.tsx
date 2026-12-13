@@ -12,6 +12,7 @@ import {
   Music,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
 import {
@@ -358,6 +359,19 @@ function HomeClient() {
       setNetdiskTempPlayEnabled(enabled);
     }
   }, []);
+
+  // 侧边栏的「直链播放」「AI问片」没有独立路由，通过 query 唤起首页原有面板；
+  // 打开后立即清掉 query，避免刷新/分享时重复弹出。
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const openDirectPlay = searchParams.get('directplay') === '1';
+    const openAiChat = searchParams.get('ai') === '1';
+    if (!openDirectPlay && !openAiChat) return;
+    if (openDirectPlay) setShowDirectPlayDialog(true);
+    if (openAiChat) setShowAIChat(true);
+    router.replace('/', { scroll: false });
+  }, [searchParams, router]);
 
   // 检查公告弹窗状态
   useEffect(() => {
